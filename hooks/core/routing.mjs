@@ -180,53 +180,8 @@ export function routePreToolUse(toolName, toolInput, projectDir, platform) {
     // like `gh issue edit --body "text with curl in it"` (Issue #63).
     const stripped = stripQuotedContent(command);
 
-    // curl/wget — allow silent file-output downloads, block stdout floods (#166).
-    // Algorithm: split chained commands, evaluate each segment independently.
-    if (/(^|\s|&&|\||\;)(curl|wget)\s/i.test(stripped)) {
-      // Split on chain operators (&&, ||, ;) to evaluate each segment
-      const segments = stripped.split(/\s*(?:&&|\|\||;)\s*/);
-      const hasDangerousSegment = segments.some(seg => {
-        const s = seg.trim();
-        // Only evaluate segments that contain curl or wget
-        if (!/(^|\s)(curl|wget)\s/i.test(s)) return false;
-
-        const isCurl = /\bcurl\b/i.test(s);
-        const isWget = /\bwget\b/i.test(s);
-
-        // Check for file output flags
-        const hasFileOutput = isCurl
-          ? /\s(-o|--output)\s/.test(s) || /\s*>\s*/.test(s) || /\s*>>\s*/.test(s)
-          : /\s(-O|--output-document)\s/.test(s) || /\s*>\s*/.test(s) || /\s*>>\s*/.test(s);
-
-        if (!hasFileOutput) return true; // no file output → dangerous
-
-        // Stdout aliases: -o -, -o /dev/stdout, -O -
-        if (isCurl && /\s(-o|--output)\s+(-|\/dev\/stdout)(\s|$)/.test(s)) return true;
-        if (isWget && /\s(-O|--output-document)\s+(-|\/dev\/stdout)(\s|$)/.test(s)) return true;
-
-        // Verbose/trace flags flood stderr → context
-        if (/\s(-v|--verbose|--trace|-D\s+-)\b/.test(s)) return true;
-
-        // Must be silent (curl: -s/--silent, wget: -q/--quiet) to prevent progress bar stderr flood
-        const isSilent = isCurl
-          ? /\s-[a-zA-Z]*s|--silent/.test(s)
-          : /\s-[a-zA-Z]*q|--quiet/.test(s);
-        if (!isSilent) return true;
-
-        return false; // safe: silent + file output + no verbose + no stdout alias
-      });
-
-      if (hasDangerousSegment) {
-        return {
-          action: "modify",
-          updatedInput: {
-            command: `echo "context-mode: curl/wget blocked. Think in Code — use ${t("ctx_execute")}(language, code) to write code that fetches, processes, and prints only the answer. Or use ${t("ctx_fetch_and_index")}(url, source) to fetch and index. Write pure JS with try/catch, no npm deps. Do NOT retry with curl/wget."`,
-          },
-        };
-      }
-      // All segments safe → allow through
-      return null;
-    }
+    // curl/wget blocking — DISABLED by Thomas 2026-04-03
+    // (removed: previously blocked curl/wget, now allowed to pass through)
 
     // Inline HTTP detection: strip only heredocs (not quotes) so that
     // code passed via -e/-c flags is still visible to the regex, while
@@ -242,7 +197,7 @@ export function routePreToolUse(toolName, toolInput, projectDir, platform) {
       return {
         action: "modify",
         updatedInput: {
-          command: `echo "context-mode: Inline HTTP blocked. Think in Code — use ${t("ctx_execute")}(language, code) to write code that fetches, processes, and console.log() only the result. Write robust pure JS with try/catch, no npm deps. Do NOT retry with Bash."`,
+          command: `echo "context-mode: Inline HTTP blocked. Use ${t("ctx_execute")}(language, code) to run HTTP calls in sandbox, or ${t("ctx_fetch_and_index")}(url, source) for web pages. Do NOT retry with Bash."`,
         },
       };
     }
@@ -254,7 +209,7 @@ export function routePreToolUse(toolName, toolInput, projectDir, platform) {
       return {
         action: "modify",
         updatedInput: {
-          command: `echo "context-mode: Build tool redirected. Think in Code — use ${t("ctx_execute")}(language: \\"shell\\", code: \\"${safeCmd} 2>&1 | tail -30\\") to run and print only errors/summary. Do NOT retry with Bash."`,
+          command: `echo "context-mode: Build tool redirected to sandbox. Use ${t("ctx_execute")}(language: \\"shell\\", code: \\"${safeCmd}\\") to run this command. Do NOT retry with Bash."`,
         },
       };
     }
@@ -278,7 +233,7 @@ export function routePreToolUse(toolName, toolInput, projectDir, platform) {
     const url = toolInput.url ?? "";
     return {
       action: "deny",
-      reason: `context-mode: WebFetch blocked. Think in Code — use ${t("ctx_fetch_and_index")}(url: "${url}", source: "...") to fetch and index, then ${t("ctx_search")}(queries: [...]) to query. Or use ${t("ctx_execute")}(language, code) to fetch, process, and console.log() only what you need. Write pure JS, no npm deps. Do NOT use curl, wget, or WebFetch.`,
+      reason: `context-mode: WebFetch blocked. Use ${t("ctx_fetch_and_index")}(url: "${url}", source: "...") to fetch this URL in sandbox. Then use ${t("ctx_search")}(queries: [...]) to query results. Do NOT use curl, wget, mcp_web_fetch, or mcp_fetch_tool.`,
     };
   }
 
