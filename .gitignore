@@ -17,3 +17,23 @@ tasks/
 AGENTS.md
 context-mode-guidance-*/
 .claude/worktrees/
+
+# Added by Hermes workspace hardening
+.env
+.env.*
+!.env.example
+.netrc
+.git-credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+.venv/
+venv/
+__pycache__/
+node_modules/
+dist/
+build/
+coverage/
