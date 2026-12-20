@@ -1,6 +1,6 @@
 # Context Mode
 
-![Context Mode · Project House](assets/project-house-hero.webp)
+![Context Mode · Project House](assets/project-house-ai-cover.webp)
 
 
 **The other half of the context problem.**
